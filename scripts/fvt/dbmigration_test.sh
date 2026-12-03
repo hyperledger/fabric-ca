@@ -97,9 +97,13 @@ grep 'level|INTEGER' $TESTDIR/output.txt
 if [ $? != 0 ]; then
     ErrorMsg "Database column 'level' should be a INTEGER field"
 fi
-sqlite3 $FABRIC_CA_SERVER_HOME/$DBNAME 'SELECT value FROM properties WHERE (property = "certificate.level")' | grep '1'
+sqlite3 $FABRIC_CA_SERVER_HOME/$DBNAME 'SELECT value FROM properties WHERE (property = "certificate.level")' | grep '2'
 if [ $? != 0 ]; then
     ErrorMsg "Incorrect level found for 'certificate.level' in properties table"
+fi
+grep 'common_name|text' $TESTDIR/output.txt
+if [ $? != 0 ]; then
+    ErrorMsg "Database column 'common_name' should be a text field"
 fi
 
 rm $FABRIC_CA_SERVER_HOME/$DBNAME
@@ -190,9 +194,9 @@ mysql --host=localhost --user=root --password=mysql --database=$DBNAME -e "SELEC
 if [ $? != 0 ]; then
     ErrorMsg "Database column 'id' should have character limit of 255"
 fi
-mysql --host=localhost --user=root --password=mysql --database=$DBNAME -e "SELECT column_name, character_maximum_length FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'certificates' AND COLUMN_NAME = 'pem';" | grep "8192"
+mysql --host=localhost --user=root --password=mysql --database=$DBNAME -e "SELECT column_name, character_maximum_length FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'certificates' AND COLUMN_NAME = 'pem';" | grep "16777215"
 if [ $? != 0 ]; then
-    ErrorMsg "Database column 'pem' should have byte limit of 8192"
+    ErrorMsg "Database column 'pem' should have byte limit of 16777215"
 fi
 
 println "###### POSTGRES ######"
