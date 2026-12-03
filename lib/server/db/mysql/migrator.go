@@ -108,7 +108,7 @@ func (m *Migrator) MigrateCertificatesTable() error {
 
 	case 1:
 		log.Debug("Upgrade certificates table to level 2")
-		_, err := tx.Exec(funcName, "ALTER TABLE certificates MODIFY pem varbinary(8192)")
+		_, err := tx.Exec(funcName, "ALTER TABLE certificates MODIFY pem MEDIUMBLOB NOT NULL")
 		if err != nil {
 			return err
 		}

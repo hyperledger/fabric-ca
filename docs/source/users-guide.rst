@@ -480,6 +480,9 @@ Notes on ML-DSA:
   A CA with an ML-DSA key signs every certificate with ML-DSA.
 - A CA certificate and key that you provide can also use ML-DSA. The key
   file must be an unencrypted PKCS#8 PEM file (``-----BEGIN PRIVATE KEY-----``).
+- An authorization token signed with an ML-DSA key signs the SHA-256 digest of the token
+  payload, not the payload itself. This is the same as for ECDSA. Other SDKs that create tokens
+  must do the same.
 - Fabric CA only issues ML-DSA certificates. Whether other components, such
   as Hyperledger Fabric peers and orderers, accept them depends on those components.
 

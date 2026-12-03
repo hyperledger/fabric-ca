@@ -8,6 +8,7 @@ package mysql_test
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	certsql "github.com/cloudflare/cfssl/certdb/sql"
@@ -69,6 +70,14 @@ func TestMigrateCertificatesTableToLevel2(t *testing.T) {
 				require.NoError(t, m.Commit())
 			}
 
+			// An ML-DSA-87 certificate is larger than 8192 bytes.
+			bigPEM := strings.Repeat("A", 12000)
+			_, err = sqlxDB.Exec("UPDATE certificates SET pem = ? WHERE id = 'u'", bigPEM)
+			require.NoError(t, err)
+			var colType string
+			require.NoError(t, sqlxDB.Get(&colType, "SELECT DATA_TYPE FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'certificates' AND column_name = 'pem'"))
+			require.Equal(t, "mediumblob", strings.ToLower(colType))
+
 			var level string
 			require.NoError(t, fdb.Get("level", &level, "SELECT value FROM properties WHERE property = 'certificate.level'"))
 			require.Equal(t, "2", level)
@@ -76,7 +85,7 @@ func TestMigrateCertificatesTableToLevel2(t *testing.T) {
 			crs, err := certsql.NewAccessor(sqlxDB).GetCertificate("abc", "def")
 			require.NoError(t, err)
 			require.Len(t, crs, 1)
-			require.Equal(t, "PEM", crs[0].PEM)
+			require.Equal(t, bigPEM, crs[0].PEM)
 		})
 	}
 }

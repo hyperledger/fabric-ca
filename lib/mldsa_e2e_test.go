@@ -7,11 +7,13 @@ SPDX-License-Identifier: Apache-2.0
 package lib
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -181,4 +183,33 @@ func TestValidateMatchingKeysUnsupportedType(t *testing.T) {
 	keyFile := filepath.Join(t.TempDir(), "key.pem")
 	require.NoError(t, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600))
 	require.ErrorContains(t, validateMatchingKeys(cert, keyFile), "Unsupported public key type")
+}
+
+// certinfo does not support ML-DSA keys. The decoder must still print the certificate.
+func TestCertificateDecoderMLDSA(t *testing.T) {
+	ca, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	require.NoError(t, err)
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "mldsa-user"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		DNSNames: []string{"user.example.com"}, KeyUsage: x509.KeyUsageDigitalSignature,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, ca.Public(), ca)
+	require.NoError(t, err)
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+
+	dir := t.TempDir()
+	body, err := json.Marshal(map[string]string{"PEM": string(certPEM)})
+	require.NoError(t, err)
+	cd := NewCertificateDecoder(dir)
+	require.NoError(t, cd.CertificateDecoder(json.NewDecoder(bytes.NewReader(body))))
+	require.FileExists(t, filepath.Join(dir, "mldsa-user.pem"))
+
+	c, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
+	out := certificateSummary(c)
+	require.Contains(t, out, "mldsa-user")
+	require.Contains(t, out, "ML-DSA")
+	require.Contains(t, out, "user.example.com")
+	require.Contains(t, out, "CA:false")
 }

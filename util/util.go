@@ -159,7 +159,8 @@ func CreateToken(csp bccsp.BCCSP, cert []byte, key bccsp.Key, method, uri string
 			}
 	*/
 	case *ecdsa.PublicKey, *mldsa.PublicKey:
-		// The token signs a digest through BCCSP, which is key-type agnostic.
+		// The token signs the BCCSP hash (SHA-256 by default) of the payload, not the payload itself.
+		// For ML-DSA this is the message passed to the signer. Token creators in other SDKs must do the same.
 		token, err = GenECDSAToken(csp, cert, key, method, uri, body)
 		if err != nil {
 			return "", err
