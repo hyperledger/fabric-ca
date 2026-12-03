@@ -79,7 +79,7 @@ func TestMLDSAEnrollment(t *testing.T) {
 	}
 }
 
-// A server that is older than the database level (certificates level 2, version 1.5.22) refuses to start.
+// A server that is older than the database level (certificates level 2, version 1.5.23) refuses to start.
 func TestOlderServerRefusesUpgradedDatabase(t *testing.T) {
 	defer func(v string) { metadata.Version = v }(metadata.Version)
 	const port = 7980
