@@ -112,6 +112,13 @@ var _ = Describe("Migrator", func() {
 	})
 
 	Context("certificates table", func() {
+		It("ignores a duplicate column error when adding the level column", func() {
+			mockTx.ExecReturnsOnCall(0, nil, &mysqldrv.MySQLError{Number: 1060, Message: "Duplicate column name"})
+			migrator.Tx = mockTx
+
+			Expect(migrator.MigrateCertificatesTable()).To(Succeed())
+		})
+
 		It("returns error if adding level column fails", func() {
 			mockTx.ExecReturnsOnCall(0, nil, errors.New("failed to add level columns"))
 			migrator.Tx = mockTx

@@ -12,7 +12,7 @@ The remainder of this guide is intended for developers contributing to Fabric CA
 
 ## Prerequisites
 
-* Go 1.27 installation or later
+* Go 1.27 installation or later (required by ML-DSA support; the cfssl dependency is also upgraded to v1.7.2)
 * docker version 17.03 or later
 * docker-compose version 1.11 or later
 

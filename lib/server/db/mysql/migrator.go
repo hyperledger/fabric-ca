@@ -97,10 +97,8 @@ func (m *Migrator) MigrateCertificatesTable() error {
 	case 0:
 		log.Debug("Upgrade certificates table to level 1")
 		_, err := tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN level INTEGER DEFAULT 0 AFTER pem")
-		if err != nil {
-			if !strings.Contains(err.Error(), "1060") { // Already using the latest schema
-				return err
-			}
+		if err != nil && !isDuplicateColumn(err) { // Already using the latest schema
+			return err
 		}
 		_, err = tx.Exec(funcName, "ALTER TABLE certificates MODIFY id VARCHAR(255)")
 		if err != nil {

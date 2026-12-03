@@ -108,7 +108,7 @@ Getting Started
 Prerequisites
 ~~~~~~~~~~~~~~~
 
--  Go 1.27+ installation
+-  Go 1.27+ installation (see :ref:`compat-changes`)
 -  ``GOPATH`` environment variable is set correctly
 - libtool and libtdhl-dev packages are installed
 
@@ -1054,6 +1054,25 @@ To upgrade a single instance of Fabric CA server:
    command where <host> is the hostname on which the server was started::
 
       fabric-ca-client getcainfo -u http://<host>:7054
+
+.. _compat-changes:
+
+.. warning:: **Compatibility changes in the version that adds ML-DSA support.**
+
+   1. **Go 1.27 or later is required.** The minimum Go version of the module is
+      raised to 1.27.3 (toolchain 1.27.4) because ML-DSA uses the ``crypto/mldsa``
+      package of the Go standard library. You must build Fabric CA, and any
+      program that imports its packages, with Go 1.27 or later.
+   2. **The cfssl dependency is upgraded from v1.4.1 to v1.7.2.** This is a large
+      upgrade. It brings new transitive dependencies. It also adds the columns
+      ``issued_at``, ``not_before``, ``metadata``, ``sans`` and ``common_name`` to the
+      ``certificates`` table. The server adds the columns on the first start
+      (database level 2, see the note below). Programs that import
+      ``github.com/hyperledger/fabric-ca/lib`` and cfssl packages must be built
+      against the new cfssl version.
+   3. **Key matching is stricter.** When a CA certificate and key are provided,
+      the server now rejects a certificate whose public key is not RSA, ECDSA or
+      ML-DSA.
 
 .. note:: Starting with the version that supports ML-DSA, the database level of the
    ``certificates`` table is 2. The upgrade adds the columns ``issued_at``, ``not_before``,
