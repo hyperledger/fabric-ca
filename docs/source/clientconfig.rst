@@ -76,8 +76,8 @@ Fabric-CA Client's Configuration File
     #  cn - Used by CAs to determine which domain the certificate is to be generated for
     #
     #  keyrequest - Properties to use when generating a private key.
-    #     algo - key generation algorithm to use
-    #     size - size of key to generate
+    #     algo - key generation algorithm to use (ecdsa or mldsa)
+    #     size - size of key to generate (ecdsa: 256 or 384, mldsa: 44, 65 or 87)
     #     reusekey - reuse existing key during reenrollment
     #
     #  serialnumber - The serialnumber field, if specified, becomes part of the issued

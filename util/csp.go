@@ -9,6 +9,7 @@ package util
 import (
 	"crypto"
 	"crypto/ecdsa"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
@@ -103,7 +104,7 @@ func BccspBackedSigner(caFile, keyFile string, policy *config.Signing, csp bccsp
 }
 
 // getBCCSPKeyOpts generates a key as specified in the request.
-// This supports ECDSA and RSA.
+// This supports ECDSA, RSA and ML-DSA.
 func getBCCSPKeyOpts(kr *csr.KeyRequest, ephemeral bool) (opts bccsp.KeyGenOpts, err error) {
 	if kr == nil {
 		return &bccsp.ECDSAKeyGenOpts{Temporary: ephemeral}, nil
@@ -134,6 +135,17 @@ func getBCCSPKeyOpts(kr *csr.KeyRequest, ephemeral bool) (opts bccsp.KeyGenOpts,
 			return nil, errors.New("Unsupported ECDSA key size: 521")
 		default:
 			return nil, errors.Errorf("Invalid ECDSA key size: %d", kr.Size())
+		}
+	case "mldsa":
+		switch kr.Size() {
+		case 44:
+			return &bccsp.MLDSA44KeyGenOpts{Temporary: ephemeral}, nil
+		case 65:
+			return &bccsp.MLDSA65KeyGenOpts{Temporary: ephemeral}, nil
+		case 87:
+			return &bccsp.MLDSA87KeyGenOpts{Temporary: ephemeral}, nil
+		default:
+			return nil, errors.Errorf("Invalid ML-DSA parameter set: %d", kr.Size())
 		}
 	default:
 		return nil, errors.Errorf("Invalid algorithm: %s", kr.Algo())
@@ -224,6 +236,16 @@ func ImportBCCSPKeyFromPEM(keyFile string, myCSP bccsp.BCCSP, temporary bool) (b
 		sk, err := myCSP.KeyImport(priv, &bccsp.ECDSAPrivateKeyImportOpts{Temporary: temporary})
 		if err != nil {
 			return nil, errors.WithMessage(err, fmt.Sprintf("Failed to import ECDSA private key for '%s'", keyFile))
+		}
+		return sk, nil
+	case *mldsa.PrivateKey:
+		priv, err := x509.MarshalPKCS8PrivateKey(key)
+		if err != nil {
+			return nil, errors.WithMessage(err, fmt.Sprintf("Failed to convert ML-DSA private key for '%s'", keyFile))
+		}
+		sk, err := myCSP.KeyImport(priv, &bccsp.MLDSAPrivateKeyImportOpts{Temporary: temporary})
+		if err != nil {
+			return nil, errors.WithMessage(err, fmt.Sprintf("Failed to import ML-DSA private key for '%s'", keyFile))
 		}
 		return sk, nil
 	case *rsa.PrivateKey:

@@ -9,6 +9,8 @@ package mysql
 import (
 	"strings"
 
+	mysqldrv "github.com/go-sql-driver/mysql"
+
 	"github.com/cloudflare/cfssl/log"
 	"github.com/hyperledger/fabric-ca/lib/server/db"
 	"github.com/hyperledger/fabric-ca/lib/server/db/util"
@@ -112,6 +114,16 @@ func (m *Migrator) MigrateCertificatesTable() error {
 		if err != nil {
 			return err
 		}
+		// Columns used by cfssl certdb records.
+		for _, col := range []string{
+			"issued_at timestamp NULL DEFAULT NULL", "not_before timestamp NULL DEFAULT NULL",
+			"metadata LONGTEXT", "sans LONGTEXT", "common_name TEXT",
+		} {
+			_, err = tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN "+col)
+			if err != nil && !isDuplicateColumn(err) {
+				return err
+			}
+		}
 		fallthrough
 
 	default:
@@ -199,4 +211,10 @@ func (m *Migrator) Commit() error {
 		return errors.Wrap(err, "Error encountered while committing database migration changes")
 	}
 	return nil
+}
+
+// isDuplicateColumn reports whether err is MySQL error 1060 (duplicate column name).
+func isDuplicateColumn(err error) bool {
+	var me *mysqldrv.MySQLError
+	return errors.As(err, &me) && me.Number == 1060
 }

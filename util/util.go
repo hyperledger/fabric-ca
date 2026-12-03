@@ -9,6 +9,7 @@ package util
 import (
 	"bytes"
 	"crypto/ecdsa"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/base64"
@@ -157,11 +158,14 @@ func CreateToken(csp bccsp.BCCSP, cert []byte, key bccsp.Key, method, uri string
 				return "", err
 			}
 	*/
-	case *ecdsa.PublicKey:
+	case *ecdsa.PublicKey, *mldsa.PublicKey:
+		// The token signs a digest through BCCSP, which is key-type agnostic.
 		token, err = GenECDSAToken(csp, cert, key, method, uri, body)
 		if err != nil {
 			return "", err
 		}
+	default:
+		return "", errors.Errorf("Unsupported public key type '%T' in certificate; token creation requires an ECDSA or ML-DSA key", publicKey)
 	}
 	return token, nil
 }

@@ -108,7 +108,7 @@ Getting Started
 Prerequisites
 ~~~~~~~~~~~~~~~
 
--  Go 1.10+ installation
+-  Go 1.27+ installation
 -  ``GOPATH`` environment variable is set correctly
 - libtool and libtdhl-dev packages are installed
 
@@ -429,7 +429,8 @@ and the contents of the key file must begin with ``-----BEGIN PRIVATE KEY-----``
 Algorithms and key sizes
 
 The CSR can be customized to generate X.509 certificates and keys that
-support Elliptic Curve (ECDSA). The following setting is an
+support Elliptic Curve (ECDSA) or the post-quantum ML-DSA algorithm
+(FIPS 204). The following setting is an
 example of the implementation of Elliptic Curve Digital Signature
 Algorithm (ECDSA) with curve ``prime256v1`` and signature algorithm
 ``ecdsa-with-SHA256``:
@@ -451,6 +452,36 @@ Elliptic Curve (ECDSA) offers the following key size options:
 +--------+--------------+-----------------------+
 | 384    | secp384r1    | ecdsa-with-SHA384     |
 +--------+--------------+-----------------------+
+
+ML-DSA is selected with the algorithm ``mldsa``. The size is the ML-DSA
+parameter set:
+
+.. code:: yaml
+
+    key:
+       algo: mldsa
+       size: 65
+
++--------+--------------------+-----------------------+
+| size   | Parameter set      | Signature Algorithm   |
++========+====================+=======================+
+| 44     | ML-DSA-44          | ML-DSA-44             |
++--------+--------------------+-----------------------+
+| 65     | ML-DSA-65          | ML-DSA-65             |
++--------+--------------------+-----------------------+
+| 87     | ML-DSA-87          | ML-DSA-87             |
++--------+--------------------+-----------------------+
+
+Notes on ML-DSA:
+
+- The server and the client must be built with Go 1.27 or later.
+- The CA key and the keys of the enrolled identities are independent.
+  A CA with an ML-DSA key can issue certificates for ECDSA keys, and the reverse.
+  A CA with an ML-DSA key signs every certificate with ML-DSA.
+- A CA certificate and key that you provide can also use ML-DSA. The key
+  file must be an unencrypted PKCS#8 PEM file (``-----BEGIN PRIVATE KEY-----``).
+- Fabric CA only issues ML-DSA certificates. Whether other components, such
+  as Hyperledger Fabric peers and orderers, accept them depends on those components.
 
 Starting the server
 ~~~~~~~~~~~~~~~~~~~
@@ -1017,11 +1048,18 @@ To upgrade a single instance of Fabric CA server:
 1. Stop the fabric-ca-server process.
 2. Ensure the current database is backed up.
 3. Replace previous fabric-ca-server binary with the upgraded version.
-4. Launch the fabric-ca-server process.
+4. Launch the fabric-ca-server process. On start, the server upgrades the
+   ``certificates`` table of the database (see the note below).
 5. Verify the fabric-ca-server process is available with the following
    command where <host> is the hostname on which the server was started::
 
       fabric-ca-client getcainfo -u http://<host>:7054
+
+.. note:: Starting with the version that supports ML-DSA, the database level of the
+   ``certificates`` table is 2. The upgrade adds the columns ``issued_at``, ``not_before``,
+   ``metadata``, ``sans`` and ``common_name``. The upgrade is automatic, and existing rows are kept.
+   An older server refuses to start with an upgraded database, so keep the backup if you
+   may need to roll back.
 
 Upgrading a cluster:
 ^^^^^^^^^^^^^^^^^^^^

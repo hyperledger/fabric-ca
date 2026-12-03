@@ -229,6 +229,17 @@ func (d *CertDBAccessor) GetRevokedAndUnexpiredCertificatesByLabel(label string)
 	return crs, err
 }
 
+// GetUnexpiredCertificatesByLabel returns unexpired certificates matching the labels
+func (d *CertDBAccessor) GetUnexpiredCertificatesByLabel(labels []string) ([]certdb.CertificateRecord, error) {
+	return d.accessor.GetUnexpiredCertificatesByLabel(labels)
+}
+
+// GetRevokedAndUnexpiredCertificatesByLabelSelectColumns returns the serial number and revocation time
+// of revoked and unexpired certificates matching the label
+func (d *CertDBAccessor) GetRevokedAndUnexpiredCertificatesByLabelSelectColumns(label string) ([]certdb.CertificateRecord, error) {
+	return d.accessor.GetRevokedAndUnexpiredCertificatesByLabelSelectColumns(label)
+}
+
 // RevokeCertificatesByID updates all certificates for a given ID and marks them revoked.
 func (d *CertDBAccessor) RevokeCertificatesByID(id string, reasonCode int) (crs []db.CertRecord, err error) {
 	log.Debugf("DB: Revoke certificate by ID (%s)", id)

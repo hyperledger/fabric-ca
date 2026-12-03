@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"crypto/dsa"
 	"crypto/ecdsa"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -1179,6 +1180,24 @@ func validateMatchingKeys(cert *x509.Certificate, keyFile string) error {
 		if privKey.PublicKey.X.Cmp(pubKey.X) != 0 {
 			return errors.New("Public key and private key do not match")
 		}
+	case *mldsa.PublicKey:
+		block, _ := pem.Decode(keyPEM)
+		if block == nil {
+			return errors.New("Failed to decode the PEM-encoded ML-DSA key")
+		}
+		key, err := util.DERToPrivateKey(block.Bytes)
+		if err != nil {
+			return err
+		}
+		privKey, ok := key.(*mldsa.PrivateKey)
+		if !ok {
+			return errors.New("Expecting ML-DSA private key")
+		}
+		if !privKey.PublicKey().Equal(pubKey) {
+			return errors.New("Public key and private key do not match")
+		}
+	default:
+		return errors.Errorf("Unsupported public key type '%T'; expecting RSA, ECDSA or ML-DSA", pubKey)
 	}
 
 	return nil

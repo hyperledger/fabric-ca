@@ -130,6 +130,15 @@ func (m *Migrator) MigrateCertificatesTable() error {
 		}
 		fallthrough
 
+	case 1:
+		log.Debug("Upgrade certificates table to level 2")
+		// Columns used by cfssl certdb records.
+		_, err := tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN IF NOT EXISTS issued_at timestamp, ADD COLUMN IF NOT EXISTS not_before timestamp, ADD COLUMN IF NOT EXISTS metadata jsonb, ADD COLUMN IF NOT EXISTS sans jsonb, ADD COLUMN IF NOT EXISTS common_name text")
+		if err != nil {
+			return err
+		}
+		fallthrough
+
 	default:
 		_, err := tx.Exec(funcName, tx.Rebind("UPDATE properties SET value = ? WHERE (property = 'certificate.level')"), m.SrvLevels.Certificate)
 		if err != nil {
