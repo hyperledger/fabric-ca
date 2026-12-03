@@ -87,7 +87,7 @@ func TestMLDSAKeyRequest(t *testing.T) {
 		size int
 	}{{"mldsa", 33}, {"mldsa", 256}, {"mldsa", 0}, {"ml-dsa", 65}, {"mldsa65", 65}, {"dilithium", 65}} {
 		_, _, err := BCCSPKeyRequestGenerate(req(tc.algo, tc.size), csp)
-		require.Error(t, err, "%s/%d", tc.algo, tc.size)
+		require.Errorf(t, err, "%s/%d", tc.algo, tc.size)
 	}
 	_, _, err := BCCSPKeyRequestGenerate(req("ecdsa", 256), csp)
 	require.NoError(t, err)

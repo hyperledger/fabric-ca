@@ -85,13 +85,13 @@ func TestOlderServerRefusesUpgradedDatabase(t *testing.T) {
 	const port = 7980
 	home := t.TempDir()
 
-	metadata.Version = "1.5.22"
+	metadata.Version = "1.5.23"
 	srv := getServer(port, home, "", -1, t)
 	require.NotNil(t, srv)
 	require.NoError(t, srv.Start())
 	require.NoError(t, srv.Stop())
 
-	metadata.Version = "1.5.21"
+	metadata.Version = "1.5.22"
 	old := &Server{
 		Config:  &ServerConfig{Port: port, Debug: true},
 		CA:      CA{Config: &CAConfig{}},
