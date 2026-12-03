@@ -101,7 +101,7 @@ sqlite3 $FABRIC_CA_SERVER_HOME/$DBNAME 'SELECT value FROM properties WHERE (prop
 if [ $? != 0 ]; then
     ErrorMsg "Incorrect level found for 'certificate.level' in properties table"
 fi
-grep 'common_name|text' $TESTDIR/output.txt
+grep 'common_name|TEXT' $TESTDIR/output.txt
 if [ $? != 0 ]; then
     ErrorMsg "Database column 'common_name' should be a text field"
 fi
