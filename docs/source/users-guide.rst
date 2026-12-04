@@ -479,11 +479,16 @@ Notes on ML-DSA:
   A CA with an ML-DSA key can issue certificates for ECDSA keys, and the reverse.
   A CA with an ML-DSA key signs every certificate with ML-DSA.
 - A CA certificate and key that you provide can also use ML-DSA. The key
-  file must be an unencrypted PKCS#8 PEM file (``-----BEGIN PRIVATE KEY-----``).
+  file must be an unencrypted PKCS#8 PEM file (``-----BEGIN PRIVATE KEY-----``)
+  that contains the seed only. By default, OpenSSL writes the seed and the expanded key,
+  and Fabric CA rejects that format. Convert the key with
+  ``openssl pkey -in key.pem -provparam ml-dsa.output_formats=seed-only -out seed-only-key.pem``.
+- ML-DSA keys can only be generated with the ``SW`` BCCSP. The ``PKCS11`` BCCSP does not
+  support ML-DSA, and Fabric CA returns an error when you request an ``mldsa`` key with it.
 - An authorization token signed with an ML-DSA key signs the SHA-256 digest of the token
   payload, not the payload itself. This is the same as for ECDSA. Other SDKs that create tokens
   must do the same.
-- Fabric CA only issues ML-DSA certificates. Whether other components, such
+- Fabric CA can issue ML-DSA certificates, but whether other components, such
   as Hyperledger Fabric peers and orderers, accept them depends on those components.
 
 Starting the server

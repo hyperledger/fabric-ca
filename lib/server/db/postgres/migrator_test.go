@@ -7,7 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package postgres_test
 
 import (
+	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/hyperledger/fabric-ca/lib/server/db/postgres"
 	"github.com/hyperledger/fabric-ca/lib/server/db/postgres/mocks"
@@ -110,6 +112,68 @@ var _ = Describe("Migrator", func() {
 		})
 	})
 
+	Context("certificates table from level 1", func() {
+		var execs []string
+
+		BeforeEach(func() {
+			migrator = postgres.NewMigrator(mockTx, &util.Levels{Certificate: 1}, &util.Levels{Certificate: 2})
+			execs = nil
+			mockTx.RebindCalls(func(q string) string { return q })
+			mockTx.ExecCalls(func(_ string, q string, _ ...interface{}) (sql.Result, error) {
+				execs = append(execs, q)
+				return nil, nil
+			})
+		})
+
+		It("adds each missing column without IF NOT EXISTS, which needs PostgreSQL 9.6", func() {
+			// no column exists
+			mockTx.SelectCalls(func(_ string, dest interface{}, _ string, _ ...interface{}) error { return nil })
+
+			Expect(migrator.MigrateCertificatesTable()).To(Succeed())
+			Expect(execs).To(HaveLen(6)) // 5 columns and the level update
+			for _, col := range []string{"issued_at", "not_before", "metadata", "sans", "common_name"} {
+				Expect(execs).To(ContainElement(ContainSubstring("ADD COLUMN " + col + " ")))
+			}
+			for _, q := range execs {
+				Expect(strings.ToUpper(q)).NotTo(ContainSubstring("IF NOT EXISTS"))
+			}
+			// the existence of each column is checked through information_schema
+			Expect(mockTx.SelectCallCount()).To(Equal(5))
+			_, _, query, _ := mockTx.SelectArgsForCall(0)
+			Expect(query).To(ContainSubstring("information_schema.columns"))
+		})
+
+		It("skips the columns that exist", func() {
+			mockTx.SelectCalls(func(_ string, dest interface{}, _ string, args ...interface{}) error {
+				if len(args) > 0 && args[0] == "issued_at" || len(args) > 0 && args[0] == "sans" {
+					*(dest.(*[]string)) = []string{"exists"}
+				}
+				return nil
+			})
+
+			Expect(migrator.MigrateCertificatesTable()).To(Succeed())
+			Expect(execs).To(HaveLen(4)) // 3 columns and the level update
+			Expect(execs).NotTo(ContainElement(ContainSubstring("issued_at")))
+			Expect(execs).NotTo(ContainElement(ContainSubstring("sans")))
+		})
+
+		It("returns error if checking a column fails", func() {
+			mockTx.SelectReturns(errors.New("failed to query columns"))
+
+			err := migrator.MigrateCertificatesTable()
+			Expect(err).To(MatchError("failed to query columns"))
+		})
+
+		It("returns error if adding a column fails", func() {
+			mockTx.SelectReturns(nil)
+			mockTx.ExecCalls(nil)
+			mockTx.ExecReturns(nil, errors.New("failed to add column"))
+
+			err := migrator.MigrateCertificatesTable()
+			Expect(err).To(MatchError("failed to add column"))
+		})
+	})
+
 	Context("certificates table", func() {
 		It("returns error if adding level column fails", func() {
 			mockTx.ExecReturnsOnCall(0, nil, errors.New("failed to add level columns"))
@@ -130,7 +194,8 @@ var _ = Describe("Migrator", func() {
 		})
 
 		It("returns error if updating properties to new certificate table level fails", func() {
-			mockTx.ExecReturnsOnCall(2, nil, errors.New("failed to update properties table"))
+			// calls 0 and 1 are level 0 -> 1, calls 2 to 6 add the five cfssl columns
+			mockTx.ExecReturnsOnCall(7, nil, errors.New("failed to update properties table"))
 			migrator.Tx = mockTx
 
 			err := migrator.MigrateCertificatesTable()

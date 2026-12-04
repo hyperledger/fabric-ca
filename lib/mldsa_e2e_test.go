@@ -22,9 +22,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/cfssl/csr"
 	"github.com/hyperledger/fabric-ca/api"
 	"github.com/hyperledger/fabric-ca/lib/metadata"
 	"github.com/hyperledger/fabric-ca/util"
+	"github.com/hyperledger/fabric-lib-go/bccsp/factory"
 	"github.com/stretchr/testify/require"
 )
 
@@ -212,4 +214,23 @@ func TestCertificateDecoderMLDSA(t *testing.T) {
 	require.Contains(t, out, "ML-DSA")
 	require.Contains(t, out, "user.example.com")
 	require.Contains(t, out, "CA:false")
+}
+
+// The PKCS11 BCCSP cannot generate ML-DSA keys. The CA and the client must fail with a clear error.
+func TestMLDSAKeyGenRejectedWithPKCS11(t *testing.T) {
+	pkcs11 := &factory.FactoryOpts{Default: "PKCS11"}
+
+	t.Run("client", func(t *testing.T) {
+		c := &Client{Config: &ClientConfig{CSP: pkcs11}, csp: util.GetDefaultBCCSP()}
+		cr := &csr.CertificateRequest{KeyRequest: &csr.KeyRequest{A: "mldsa", S: 65}}
+		_, _, err := c.generateCSPSigner(cr, nil)
+		require.ErrorContains(t, err, "PKCS11")
+	})
+
+	t.Run("root CA", func(t *testing.T) {
+		ca := &CA{Config: &CAConfig{CSP: pkcs11}, csp: util.GetDefaultBCCSP(), HomeDir: t.TempDir()}
+		ca.Config.CSR.KeyRequest = &api.KeyRequest{Algo: "mldsa", Size: 65}
+		_, err := ca.getCACert()
+		require.ErrorContains(t, err, "PKCS11")
+	})
 }

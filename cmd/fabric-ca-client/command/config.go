@@ -424,7 +424,7 @@ func (c *ClientCmd) processCsrNames() error {
 				return errors.Errorf("CSR name/value '%s' is missing '=' ; it must be of the form <name>=<value>", name)
 			}
 			v := reflect.ValueOf(&c.clientCfg.CSR.Names[idx]).Elem().FieldByName(sname[0])
-			if v.IsValid() {
+			if v.IsValid() && v.Kind() == reflect.String {
 				v.SetString(sname[1])
 			} else {
 				return errors.Errorf("Invalid CSR name: '%s'", sname[0])

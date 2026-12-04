@@ -56,7 +56,7 @@ func TestMigrateCertificatesTableToLevel2(t *testing.T) {
 				tc.schema,
 				"CREATE TABLE properties (property VARCHAR(255), value VARCHAR(256), PRIMARY KEY(property))",
 				"INSERT INTO properties (property, value) VALUES ('certificate.level', '" + tc.level + "')",
-				"INSERT INTO certificates (id, serial_number, authority_key_identifier, ca_label, status, reason, expiry, revoked_at, pem" + tc.cols + ") VALUES ('u', 'abc', 'def', 'ca', 'good', 0, '2099-01-01 00:00:00', '1970-01-01 00:00:00', 'PEM'" + map[bool]string{true: ", 1", false: ""}[tc.cols != ""] + ")",
+				"INSERT INTO certificates (id, serial_number, authority_key_identifier, ca_label, status, reason, expiry, revoked_at, pem" + tc.cols + ") VALUES ('u', 'abc', 'def', 'ca', 'good', 0, '2030-01-01 00:00:00', '2000-01-01 00:00:00', 'PEM'" + map[bool]string{true: ", 1", false: ""}[tc.cols != ""] + ")",
 			} {
 				_, err := tx.Exec("setup", q)
 				require.NoError(t, err, q)

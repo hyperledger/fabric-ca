@@ -132,10 +132,25 @@ func (m *Migrator) MigrateCertificatesTable() error {
 
 	case 1:
 		log.Debug("Upgrade certificates table to level 2")
-		// Columns used by cfssl certdb records.
-		_, err := tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN IF NOT EXISTS issued_at timestamp, ADD COLUMN IF NOT EXISTS not_before timestamp, ADD COLUMN IF NOT EXISTS metadata jsonb, ADD COLUMN IF NOT EXISTS sans jsonb, ADD COLUMN IF NOT EXISTS common_name text")
-		if err != nil {
-			return err
+		// Columns used by cfssl certdb records. ADD COLUMN IF NOT EXISTS needs PostgreSQL 9.6,
+		// so check information_schema instead.
+		for _, col := range []struct{ name, typ string }{
+			{"issued_at", "timestamp"}, {"not_before", "timestamp"},
+			{"metadata", "jsonb"}, {"sans", "jsonb"}, {"common_name", "text"},
+		} {
+			var res []string
+			query := "SELECT column_name FROM information_schema.columns WHERE table_name='certificates' AND column_name=?"
+			err := tx.Select(funcName, &res, tx.Rebind(query), col.name)
+			if err != nil {
+				return err
+			}
+			if len(res) > 0 {
+				continue
+			}
+			_, err = tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN "+col.name+" "+col.typ)
+			if err != nil {
+				return err
+			}
 		}
 		fallthrough
 

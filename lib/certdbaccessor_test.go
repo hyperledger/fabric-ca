@@ -344,3 +344,30 @@ func getCertReq(id, serial, aki string, notrevoked, notexpired bool, revokedTime
 		RevokedTimeEnd:   revokedTimeEnd,
 	}
 }
+
+// Fabric CA does not store the cfssl certdb columns issued_at, not_before, metadata, sans and
+// common_name. They stay NULL, and the cfssl and Fabric CA queries that select them must still work.
+func TestCfsslColumnsAreNull(t *testing.T) {
+	os.RemoveAll("cfsslColsTest")
+	defer os.RemoveAll("cfsslColsTest")
+
+	srv := &Server{levels: &dbutil.Levels{Affiliation: 1, Identity: 1, Certificate: 2}}
+	ca, err := newCA("cfsslColsTest/config.yaml", &CAConfig{}, srv, false)
+	util.FatalError(t, err, "Failed to get CA")
+	populateCertificatesTable(t, ca)
+
+	crs, err := ca.certDBAccessor.GetCertificatesByID("testCertificate1")
+	assert.NoError(t, err)
+	if assert.Len(t, crs, 1) {
+		assert.Nil(t, crs[0].IssuedAt)
+		assert.Nil(t, crs[0].NotBefore)
+		assert.False(t, crs[0].CommonName.Valid)
+		assert.Empty(t, crs[0].MetadataJSON)
+		assert.Empty(t, crs[0].SANsJSON)
+	}
+
+	// cfssl selects all its columns
+	unexpired, err := ca.certDBAccessor.GetUnexpiredCertificates()
+	assert.NoError(t, err)
+	assert.NotEmpty(t, unexpired)
+}

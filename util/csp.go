@@ -217,6 +217,16 @@ func BCCSPKeyRequestGenerate(req *csr.CertificateRequest, myCSP bccsp.BCCSP) (bc
 	return key, cspSigner, nil
 }
 
+// ValidateKeyAlgoForCSP returns an error if the key algorithm cannot be used with the configured BCCSP.
+// The PKCS11 provider generates only ECDSA keys. For other algorithms it falls back to a
+// software BCCSP with a read-only keystore, so key generation fails.
+func ValidateKeyAlgoForCSP(algo string, opts *factory.FactoryOpts) error {
+	if opts != nil && strings.EqualFold(opts.Default, "PKCS11") && strings.EqualFold(algo, "mldsa") {
+		return errors.New("Key algorithm 'mldsa' is not supported with the PKCS11 BCCSP; use the SW BCCSP")
+	}
+	return nil
+}
+
 // ImportBCCSPKeyFromPEM attempts to create a private BCCSP key from a pem file keyFile
 func ImportBCCSPKeyFromPEM(keyFile string, myCSP bccsp.BCCSP, temporary bool) (bccsp.Key, error) {
 	keyBuff, err := os.ReadFile(keyFile)

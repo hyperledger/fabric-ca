@@ -350,6 +350,10 @@ func (ca *CA) getCACert() (cert []byte, err error) {
 		}
 		log.Debugf("Root CA certificate request: %+v", req)
 		// Generate the key/signer
+		err := util.ValidateKeyAlgoForCSP(csr.KeyRequest.Algo, ca.Config.CSP)
+		if err != nil {
+			return nil, err
+		}
 		_, cspSigner, err := util.BCCSPKeyRequestGenerate(&req, ca.csp)
 		if err != nil {
 			return nil, err

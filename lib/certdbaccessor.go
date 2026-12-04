@@ -94,6 +94,8 @@ func (d *CertDBAccessor) InsertCertificate(cr certdb.CertificateRecord) error {
 
 	log.Debugf("Saved serial number as hex %s", serial)
 
+	// The cfssl columns issued_at, not_before, metadata, sans and common_name are not stored.
+	// They are NULL, and the cfssl queries that select them work with NULL values.
 	record := &db.CertRecord{
 		ID:    id,
 		Level: d.level,

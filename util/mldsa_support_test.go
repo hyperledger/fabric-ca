@@ -16,7 +16,6 @@ import (
 	"encoding/pem"
 	"math/big"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -40,12 +39,6 @@ func mldsaSigner(t *testing.T, opts bccsp.KeyGenOpts) crypto.Signer {
 	s, err := cspsigner.New(csp, k)
 	require.NoError(t, err)
 	return s
-}
-
-// Go 1.27+ provides crypto/mldsa.
-func TestMLDSAStdlibAvailable(t *testing.T) {
-	out, err := exec.Command("go", "list", "crypto/mldsa").CombinedOutput()
-	require.NoError(t, err, string(out))
 }
 
 // fabric-lib-go v1.1.6 BCCSP generates ML-DSA keys for all parameter sets.

@@ -190,10 +190,11 @@ func DERToPrivateKey(der []byte) (key interface{}, err error) {
 		return key, nil
 	}
 
-	if key, err = x509.ParsePKCS8PrivateKey(der); err == nil {
+	var pkcs8Err error
+	if key, pkcs8Err = x509.ParsePKCS8PrivateKey(der); pkcs8Err == nil {
 		switch key.(type) {
 		case *rsa.PrivateKey, *ecdsa.PrivateKey, *mldsa.PrivateKey:
-			return
+			return key, nil
 		default:
 			return nil, errors.New("Found unknown private key type in PKCS#8 wrapping")
 		}
@@ -203,7 +204,26 @@ func DERToPrivateKey(der []byte) (key interface{}, err error) {
 		return
 	}
 
-	return nil, errors.New("Invalid key type. The DER must contain an rsa.PrivateKey or ecdsa.PrivateKey")
+	if isMLDSAPKCS8(der) {
+		// Go accepts only seed-only ML-DSA keys. Its error tells how to convert the key.
+		return nil, fmt.Errorf("Invalid ML-DSA private key: %w", pkcs8Err)
+	}
+
+	return nil, errors.New("Invalid key type. The DER must contain an rsa.PrivateKey, ecdsa.PrivateKey or mldsa.PrivateKey")
+}
+
+// isMLDSAPKCS8 returns true if der is a PKCS#8 structure with an ML-DSA algorithm identifier.
+func isMLDSAPKCS8(der []byte) bool {
+	var p pkcs8Info
+	if _, err := asn1.Unmarshal(der, &p); err != nil || len(p.PrivateKeyAlgorithm) != 1 {
+		return false
+	}
+	for _, last := range []int{17, 18, 19} { // ML-DSA-44, ML-DSA-65, ML-DSA-87
+		if p.PrivateKeyAlgorithm[0].Equal(asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, last}) {
+			return true
+		}
+	}
+	return false
 }
 
 // PEMtoPrivateKey unmarshals a pem to private key

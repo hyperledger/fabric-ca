@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package command
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/hyperledger/fabric-ca/lib"
@@ -87,5 +88,45 @@ func TestProcessAttributes(t *testing.T) {
 	err = processAttributes(negativeAttrs2, &clientCfg)
 	if err == nil {
 		t.Fatal("Negative test case 2 should have failed")
+	}
+}
+
+func TestProcessCsrNames(t *testing.T) {
+	newCmd := func(names ...string) *ClientCmd {
+		return &ClientCmd{clientCfg: &lib.ClientConfig{}, cfgCsrNames: names}
+	}
+
+	c := newCmd("C=US", "O=Org1", "OU=dept", "E=a@b.c")
+	if err := c.processCsrNames(); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.clientCfg.CSR.Names[0].C; got != "US" {
+		t.Errorf("C = %q, want US", got)
+	}
+	if got := c.clientCfg.CSR.Names[2].OU; got != "dept" {
+		t.Errorf("OU = %q, want dept", got)
+	}
+	if got := c.clientCfg.CSR.Names[3].E; got != "a@b.c" {
+		t.Errorf("E = %q, want a@b.c", got)
+	}
+
+	// Fields of csr.Name that are not strings (OID is a map in cfssl 1.7) must be rejected and must not panic.
+	for _, name := range []string{"OID=1.2.3", "Unknown=x"} {
+		name := name
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("processCsrNames panicked: %v", r)
+				}
+			}()
+			err := newCmd(name).processCsrNames()
+			if err == nil || !strings.Contains(err.Error(), "Invalid CSR name") {
+				t.Errorf("got %v, want an Invalid CSR name error", err)
+			}
+		})
+	}
+
+	if err := newCmd("C").processCsrNames(); err == nil {
+		t.Error("expected an error for a name without '='")
 	}
 }
