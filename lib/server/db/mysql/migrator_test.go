@@ -9,6 +9,7 @@ package mysql_test
 import (
 	"errors"
 
+	mysqldrv "github.com/go-sql-driver/mysql"
 	"github.com/hyperledger/fabric-ca/lib/server/db/mysql"
 	"github.com/hyperledger/fabric-ca/lib/server/db/mysql/mocks"
 	"github.com/hyperledger/fabric-ca/lib/server/db/util"
@@ -111,6 +112,13 @@ var _ = Describe("Migrator", func() {
 	})
 
 	Context("certificates table", func() {
+		It("ignores a duplicate column error when adding the level column", func() {
+			mockTx.ExecReturnsOnCall(0, nil, &mysqldrv.MySQLError{Number: 1060, Message: "Duplicate column name"})
+			migrator.Tx = mockTx
+
+			Expect(migrator.MigrateCertificatesTable()).To(Succeed())
+		})
+
 		It("returns error if adding level column fails", func() {
 			mockTx.ExecReturnsOnCall(0, nil, errors.New("failed to add level columns"))
 			migrator.Tx = mockTx
@@ -145,6 +153,22 @@ var _ = Describe("Migrator", func() {
 			err := migrator.MigrateCertificatesTable()
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(Equal("failed to update properties table"))
+		})
+
+		It("ignores a duplicate column error when adding cfssl columns", func() {
+			mockTx.ExecReturnsOnCall(3, nil, &mysqldrv.MySQLError{Number: 1060, Message: "Duplicate column name"})
+			migrator.Tx = mockTx
+
+			Expect(migrator.MigrateCertificatesTable()).To(Succeed())
+		})
+
+		It("returns other errors that only mention 1060 when adding cfssl columns", func() {
+			mockTx.ExecReturnsOnCall(3, nil, errors.New("dial tcp 10.0.0.1:1060: connection refused"))
+			migrator.Tx = mockTx
+
+			err := migrator.MigrateCertificatesTable()
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("1060"))
 		})
 
 		It("migrates successfully", func() {

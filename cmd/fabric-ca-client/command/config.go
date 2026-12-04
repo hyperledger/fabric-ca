@@ -108,8 +108,8 @@ tls:
 #  cn - Used by CAs to determine which domain the certificate is to be generated for
 #
 #  keyrequest - Properties to use when generating a private key.
-#     algo - key generation algorithm to use
-#     size - size of key to generate
+#     algo - key generation algorithm to use (ecdsa or mldsa)
+#     size - size of key to generate (ecdsa: 256 or 384, mldsa: 44, 65 or 87)
 #     reusekey - reuse existing key during reenrollment
 #
 #  serialnumber - The serialnumber field, if specified, becomes part of the issued
@@ -424,7 +424,7 @@ func (c *ClientCmd) processCsrNames() error {
 				return errors.Errorf("CSR name/value '%s' is missing '=' ; it must be of the form <name>=<value>", name)
 			}
 			v := reflect.ValueOf(&c.clientCfg.CSR.Names[idx]).Elem().FieldByName(sname[0])
-			if v.IsValid() {
+			if v.IsValid() && v.Kind() == reflect.String {
 				v.SetString(sname[1])
 			} else {
 				return errors.Errorf("Invalid CSR name: '%s'", sname[0])

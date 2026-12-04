@@ -53,6 +53,9 @@ func TestVersion(t *testing.T) {
 	cmpLevels(t, "v1.1.0", 1, 1, 1)
 	cmpLevels(t, "v1.1.1", 1, 1, 1)
 	cmpLevels(t, "v1.2.1", 1, 1, 1)
+	cmpLevels(t, "1.4.0", 2, 1, 1)
+	cmpLevels(t, "1.5.22", 2, 1, 1)
+	cmpLevels(t, "1.5.23", 2, 1, 2)
 
 	// Negative test cases
 	_, err := metadata.CmpVersion("1.x.2.0", "1.7.8")

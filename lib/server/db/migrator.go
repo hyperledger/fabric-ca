@@ -7,6 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 package db
 
 import (
+	"fmt"
+
 	"github.com/cloudflare/cfssl/log"
 	"github.com/hyperledger/fabric-ca/lib/server/db/util"
 )
@@ -33,7 +35,7 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateUsersTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating users table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "users", err)
 		}
 	}
 
@@ -42,7 +44,7 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateAffiliationsTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating affiliations table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "affiliations", err)
 		}
 	}
 
@@ -51,7 +53,7 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateCertificatesTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating certificates table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "certificates", err)
 		}
 	}
 
@@ -60,7 +62,7 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateCredentialsTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating credentials table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "credentials", err)
 		}
 	}
 
@@ -69,7 +71,7 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateNoncesTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating nonces table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "nonces", err)
 		}
 	}
 
@@ -78,9 +80,19 @@ func Migrate(migrator Migrator, currentLevels, srvLevels *util.Levels) error {
 		err := migrator.MigrateRAInfoTable()
 		if err != nil {
 			log.Errorf("Error encountered while migrating revocation_authority_info table, rolling back changes: %s", err)
-			return migrator.Rollback()
+			return rollback(migrator, "revocation_authority_info", err)
 		}
 	}
 
 	return migrator.Commit()
+}
+
+// rollback rolls back the migration and returns the migration error.
+// If the rollback fails too, the returned error includes both errors.
+func rollback(migrator Migrator, table string, migrationErr error) error {
+	err := fmt.Errorf("failed to migrate %s table: %w", table, migrationErr)
+	if rbErr := migrator.Rollback(); rbErr != nil {
+		return fmt.Errorf("%w; rollback also failed: %s", err, rbErr)
+	}
+	return err
 }
