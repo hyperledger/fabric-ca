@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package lib
 
 import (
+	"crypto/mldsa"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -184,7 +185,10 @@ func (cd *CertificateDecoder) CertificateDecoder(decoder *json.Decoder) error {
 
 	result, err := certinfo.CertificateText(certificate)
 	if err != nil {
-		// certinfo does not support all key types, for example ML-DSA.
+		// certinfo does not support ML-DSA keys.
+		if _, ok := certificate.PublicKey.(*mldsa.PublicKey); !ok {
+			return err
+		}
 		log.Debugf("certinfo failed, printing a summary: %s", err)
 		result = certificateSummary(certificate)
 	}

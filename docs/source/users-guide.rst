@@ -1078,9 +1078,6 @@ To upgrade a single instance of Fabric CA server:
       (database level 2, see the note below). Programs that import
       ``github.com/hyperledger/fabric-ca/lib`` and cfssl packages must be built
       against the new cfssl version.
-   3. **Key matching is stricter.** When a CA certificate and key are provided,
-      the server now rejects a certificate whose public key is not RSA, ECDSA or
-      ML-DSA.
 
 .. note:: Starting with the version that supports ML-DSA, the database level of the
    ``certificates`` table is 2. The upgrade adds the columns ``issued_at``, ``not_before``,

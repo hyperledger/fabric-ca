@@ -112,6 +112,8 @@ func (m *Migrator) MigrateCertificatesTable() error {
 		if err != nil {
 			return err
 		}
+		// MySQL DDL commits implicitly, so a rollback cannot undo these statements.
+		// The level stays 1 after a failure, and a new run repeats them safely.
 		// Columns used by cfssl certdb records.
 		for _, col := range []string{
 			"issued_at timestamp NULL DEFAULT NULL", "not_before timestamp NULL DEFAULT NULL",

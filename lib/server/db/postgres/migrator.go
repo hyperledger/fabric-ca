@@ -139,7 +139,7 @@ func (m *Migrator) MigrateCertificatesTable() error {
 			{"metadata", "jsonb"}, {"sans", "jsonb"}, {"common_name", "text"},
 		} {
 			var res []string
-			query := "SELECT column_name FROM information_schema.columns WHERE table_name='certificates' AND column_name=?"
+			query := "SELECT column_name FROM information_schema.columns WHERE table_name='certificates' AND table_schema = current_schema() AND column_name=?"
 			err := tx.Select(funcName, &res, tx.Rebind(query), col.name)
 			if err != nil {
 				return err

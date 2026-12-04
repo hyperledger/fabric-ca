@@ -141,6 +141,8 @@ var _ = Describe("Migrator", func() {
 			Expect(mockTx.SelectCallCount()).To(Equal(5))
 			_, _, query, _ := mockTx.SelectArgsForCall(0)
 			Expect(query).To(ContainSubstring("information_schema.columns"))
+			// only the current schema counts, another schema can have a certificates table
+			Expect(query).To(ContainSubstring("table_schema = current_schema()"))
 		})
 
 		It("skips the columns that exist", func() {

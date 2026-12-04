@@ -7,7 +7,9 @@ SPDX-License-Identifier: Apache-2.0
 package util_test
 
 import (
+	"crypto/ed25519"
 	"crypto/mldsa"
+	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -89,4 +91,14 @@ func TestValidateKeyAlgoForCSP(t *testing.T) {
 	require.NoError(t, ValidateKeyAlgoForCSP("mldsa", nil))
 	require.NoError(t, ValidateKeyAlgoForCSP("ecdsa", pkcs11))
 	require.NoError(t, ValidateKeyAlgoForCSP("", pkcs11))
+}
+
+// An Ed25519 CA key cannot be loaded by Fabric CA, with or without a key match check.
+func TestDERToPrivateKeyRejectsEd25519(t *testing.T) {
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	der, err := x509.MarshalPKCS8PrivateKey(priv)
+	require.NoError(t, err)
+	_, err = DERToPrivateKey(der)
+	require.ErrorContains(t, err, "unknown private key type")
 }

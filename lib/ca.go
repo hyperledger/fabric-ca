@@ -1200,8 +1200,6 @@ func validateMatchingKeys(cert *x509.Certificate, keyFile string) error {
 		if !privKey.PublicKey().Equal(pubKey) {
 			return errors.New("Public key and private key do not match")
 		}
-	default:
-		return errors.Errorf("Unsupported public key type '%T'; expecting RSA, ECDSA or ML-DSA", pubKey)
 	}
 
 	return nil

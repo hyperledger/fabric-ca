@@ -168,25 +168,6 @@ func TestMLDSAEnrollmentWithCAKeyFiles(t *testing.T) {
 	require.Equal(t, x509.MLDSA, cert.PublicKeyAlgorithm)
 }
 
-// validateMatchingKeys no longer passes silently for a key type it cannot compare.
-func TestValidateMatchingKeysUnsupportedType(t *testing.T) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
-	require.NoError(t, err)
-	tpl := &x509.Certificate{
-		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "ed"},
-		NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour),
-	}
-	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, pub, priv)
-	require.NoError(t, err)
-	cert, err := x509.ParseCertificate(der)
-	require.NoError(t, err)
-	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
-	require.NoError(t, err)
-	keyFile := filepath.Join(t.TempDir(), "key.pem")
-	require.NoError(t, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600))
-	require.ErrorContains(t, validateMatchingKeys(cert, keyFile), "Unsupported public key type")
-}
-
 // certinfo does not support ML-DSA keys. The decoder must still print the certificate.
 func TestCertificateDecoderMLDSA(t *testing.T) {
 	ca, err := mldsa.GenerateKey(mldsa.MLDSA65())
@@ -233,4 +214,49 @@ func TestMLDSAKeyGenRejectedWithPKCS11(t *testing.T) {
 		_, err := ca.getCACert()
 		require.ErrorContains(t, err, "PKCS11")
 	})
+}
+
+// Public key types other than RSA, ECDSA and ML-DSA are not checked, as before.
+func TestValidateMatchingKeysOtherKeyTypes(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "ed"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, pub, priv)
+	require.NoError(t, err)
+	cert, err := x509.ParseCertificate(der)
+	require.NoError(t, err)
+
+	keyDER, err := x509.MarshalPKCS8PrivateKey(priv)
+	require.NoError(t, err)
+	keyFile := filepath.Join(t.TempDir(), "key.pem")
+	require.NoError(t, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600))
+
+	require.NoError(t, validateMatchingKeys(cert, keyFile))
+}
+
+// A certificate whose key certinfo does not support is an error, unless the key is ML-DSA.
+func TestCertificateDecoderOtherKeyTypes(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "ed"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, pub, priv)
+	require.NoError(t, err)
+	body, err := json.Marshal(map[string]string{"PEM": string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))})
+	require.NoError(t, err)
+
+	err = NewCertificateDecoder("").CertificateDecoder(json.NewDecoder(bytes.NewReader(body)))
+	require.ErrorContains(t, err, "Unknown public key type")
+}
+
+// Every key generation goes through Client.GenCSR, including the enrollment of an intermediate CA.
+func TestMLDSAGenCSRRejectedWithPKCS11(t *testing.T) {
+	c := &Client{Config: &ClientConfig{CSP: &factory.FactoryOpts{Default: "PKCS11"}}, csp: util.GetDefaultBCCSP(), initialized: true}
+	_, _, err := c.GenCSR(&api.CSRInfo{CN: "x", KeyRequest: &api.KeyRequest{Algo: "mldsa", Size: 65}}, "x")
+	require.ErrorContains(t, err, "PKCS11")
 }
