@@ -3,12 +3,14 @@ package local
 
 import (
 	"bytes"
+	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"database/sql"
 	"encoding/asn1"
 	"encoding/hex"
 	"encoding/pem"
@@ -21,6 +23,9 @@ import (
 	"net/mail"
 	"net/url"
 	"os"
+	"regexp"
+	"time"
+	"unicode/utf16"
 
 	"github.com/cloudflare/cfssl/certdb"
 	"github.com/cloudflare/cfssl/config"
@@ -29,14 +34,15 @@ import (
 	"github.com/cloudflare/cfssl/info"
 	"github.com/cloudflare/cfssl/log"
 	"github.com/cloudflare/cfssl/signer"
-	"github.com/google/certificate-transparency-go"
+	ct "github.com/google/certificate-transparency-go"
 	"github.com/google/certificate-transparency-go/client"
 	"github.com/google/certificate-transparency-go/jsonclient"
+	"golang.org/x/crypto/cryptobyte"
+	cbasn1 "golang.org/x/crypto/cryptobyte/asn1"
 
 	zx509 "github.com/zmap/zcrypto/x509"
-	"github.com/zmap/zlint"
-	"github.com/zmap/zlint/lints"
-	"golang.org/x/net/context"
+	"github.com/zmap/zlint/v3"
+	"github.com/zmap/zlint/v3/lint"
 )
 
 // Signer contains a signer that uses the standard library to
@@ -131,7 +137,7 @@ func NewSignerFromFile(caFile, caKeyFile string, policy *config.Signing) (*Signe
 // concrete zlint LintResults so that callers can further inspect the cause of
 // the failing lints.
 type LintError struct {
-	ErrorResults map[string]lints.LintResult
+	ErrorResults map[string]lint.LintResult
 }
 
 func (e *LintError) Error() string {
@@ -140,14 +146,12 @@ func (e *LintError) Error() string {
 }
 
 // lint performs pre-issuance linting of a given TBS certificate template when
-// the provided errLevel is > 0. Any lint results with a status higher than the
-// errLevel that isn't created by a lint in the ignoreMap will result in
-// a LintError being returned to the caller. Note that the template is provided
-// by-value and not by-reference. This is important as the lint function needs
-// to mutate the template's signature algorithm to match the lintPriv.
-func (s *Signer) lint(template x509.Certificate, errLevel lints.LintStatus, ignoreMap map[string]bool) error {
-	// Always return nil when linting is disabled (lints.Reserved == 0).
-	if errLevel == lints.Reserved {
+// the provided errLevel is > 0. Note that the template is provided by-value and
+// not by-reference. This is important as the lint function needs to mutate the
+// template's signature algorithm to match the lintPriv.
+func (s *Signer) lint(template x509.Certificate, errLevel lint.LintStatus, lintRegistry lint.Registry) error {
+	// Always return nil when linting is disabled (lint.Reserved == 0).
+	if errLevel == lint.Reserved {
 		return nil
 	}
 	// without a lintPriv key to use to sign the tbsCertificate we can't lint it.
@@ -174,12 +178,9 @@ func (s *Signer) lint(template x509.Certificate, errLevel lints.LintStatus, igno
 	if err != nil {
 		return cferr.Wrap(cferr.CertificateError, cferr.ParseFailed, err)
 	}
-	errorResults := map[string]lints.LintResult{}
-	results := zlint.LintCertificate(prelintCert)
+	errorResults := map[string]lint.LintResult{}
+	results := zlint.LintCertificateEx(prelintCert, lintRegistry)
 	for name, res := range results.Results {
-		if ignoreMap[name] {
-			continue
-		}
 		if res.Status > errLevel {
 			errorResults[name] = *res
 		}
@@ -192,7 +193,7 @@ func (s *Signer) lint(template x509.Certificate, errLevel lints.LintStatus, igno
 	return nil
 }
 
-func (s *Signer) sign(template *x509.Certificate, lintErrLevel lints.LintStatus, lintIgnore map[string]bool) (cert []byte, err error) {
+func (s *Signer) sign(template *x509.Certificate, lintErrLevel lint.LintStatus, lintRegistry lint.Registry) (cert []byte, err error) {
 	var initRoot bool
 	if s.ca == nil {
 		if !template.IsCA {
@@ -206,7 +207,7 @@ func (s *Signer) sign(template *x509.Certificate, lintErrLevel lints.LintStatus,
 		initRoot = true
 	}
 
-	if err := s.lint(*template, lintErrLevel, lintIgnore); err != nil {
+	if err := s.lint(*template, lintErrLevel, lintRegistry); err != nil {
 		return nil, err
 	}
 
@@ -232,6 +233,64 @@ func replaceSliceIfEmpty(replaced, newContents *[]string) {
 	if len(*replaced) == 0 {
 		*replaced = *newContents
 	}
+}
+
+var oidCommonName = asn1.ObjectIdentifier{2, 5, 4, 3}
+
+// matchRawSubjectCommonNames checks that every common name attribute of the
+// DER Name raw is a string that matches whitelist. A common name whose value
+// is not a string cannot be matched and is rejected.
+func matchRawSubjectCommonNames(whitelist *regexp.Regexp, raw []byte) error {
+	reject := cferr.New(cferr.PolicyError, cferr.UnmatchedWhitelist)
+	input := cryptobyte.String(raw)
+	var rdnSequence cryptobyte.String
+	if !input.ReadASN1(&rdnSequence, cbasn1.SEQUENCE) {
+		return reject
+	}
+	for !rdnSequence.Empty() {
+		var rdn cryptobyte.String
+		if !rdnSequence.ReadASN1(&rdn, cbasn1.SET) {
+			return reject
+		}
+		for !rdn.Empty() {
+			var attribute cryptobyte.String
+			var attributeType asn1.ObjectIdentifier
+			if !rdn.ReadASN1(&attribute, cbasn1.SEQUENCE) || !attribute.ReadASN1ObjectIdentifier(&attributeType) {
+				return reject
+			}
+			if !attributeType.Equal(oidCommonName) {
+				continue
+			}
+			value, ok := readStringValue(attribute)
+			if !ok || whitelist.Find([]byte(value)) == nil {
+				return reject
+			}
+		}
+	}
+	return nil
+}
+
+// readStringValue returns the value of a directory string attribute value.
+func readStringValue(attribute cryptobyte.String) (string, bool) {
+	var value cryptobyte.String
+	var tag cbasn1.Tag
+	if !attribute.ReadAnyASN1(&value, &tag) || !attribute.Empty() {
+		return "", false
+	}
+	switch tag {
+	case cbasn1.UTF8String, cbasn1.PrintableString, cbasn1.IA5String, cbasn1.Tag(20):
+		return string(value), true
+	case cbasn1.Tag(30):
+		if len(value)%2 != 0 {
+			return "", false
+		}
+		units := make([]uint16, 0, len(value)/2)
+		for i := 0; i < len(value); i += 2 {
+			units = append(units, uint16(value[i])<<8|uint16(value[i+1]))
+		}
+		return string(utf16.Decode(units)), true
+	}
+	return "", false
 }
 
 // PopulateSubjectFromCSR has functionality similar to Name, except
@@ -303,7 +362,7 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 			cferr.BadRequest, errors.New("not a csr"))
 	}
 
-	csrTemplate, err := signer.ParseCertificateRequest(s, block.Bytes)
+	csrTemplate, err := signer.ParseCertificateRequest(s, profile, block.Bytes)
 	if err != nil {
 		return nil, err
 	}
@@ -317,6 +376,7 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 	} else {
 		if profile.CSRWhitelist.Subject {
 			safeTemplate.Subject = csrTemplate.Subject
+			safeTemplate.RawSubject = csrTemplate.RawSubject
 		}
 		if profile.CSRWhitelist.PublicKeyAlgorithm {
 			safeTemplate.PublicKeyAlgorithm = csrTemplate.PublicKeyAlgorithm
@@ -365,6 +425,11 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 	}
 
 	OverrideHosts(&safeTemplate, req.Hosts)
+	if req.Subject != nil {
+		// RawSubject takes precedence over Subject in x509.CreateCertificate,
+		// so it must not survive an explicit subject override.
+		safeTemplate.RawSubject = nil
+	}
 	safeTemplate.Subject = PopulateSubjectFromCSR(req.Subject, safeTemplate.Subject)
 
 	// If there is a whitelist, ensure that both the Common Name and SAN DNSNames match
@@ -372,6 +437,13 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 		if safeTemplate.Subject.CommonName != "" {
 			if profile.NameWhitelist.Find([]byte(safeTemplate.Subject.CommonName)) == nil {
 				return nil, cferr.New(cferr.PolicyError, cferr.UnmatchedWhitelist)
+			}
+		}
+		// The decoded subject keeps one common name, but a raw subject is
+		// copied into the certificate as given.
+		if safeTemplate.RawSubject != nil {
+			if err := matchRawSubjectCommonNames(profile.NameWhitelist, safeTemplate.RawSubject); err != nil {
+				return nil, err
 			}
 		}
 		for _, name := range safeTemplate.DNSNames {
@@ -454,7 +526,7 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 		var poisonExtension = pkix.Extension{Id: signer.CTPoisonOID, Critical: true, Value: []byte{0x05, 0x00}}
 		var poisonedPreCert = certTBS
 		poisonedPreCert.ExtraExtensions = append(safeTemplate.ExtraExtensions, poisonExtension)
-		cert, err = s.sign(&poisonedPreCert, profile.LintErrLevel, profile.IgnoredLintsMap)
+		cert, err = s.sign(&poisonedPreCert, profile.LintErrLevel, profile.LintRegistry)
 		if err != nil {
 			return
 		}
@@ -499,7 +571,7 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 	}
 
 	var signedCert []byte
-	signedCert, err = s.sign(&certTBS, profile.LintErrLevel, profile.IgnoredLintsMap)
+	signedCert, err = s.sign(&certTBS, profile.LintErrLevel, profile.LintRegistry)
 	if err != nil {
 		return nil, err
 	}
@@ -510,19 +582,29 @@ func (s *Signer) Sign(req signer.SignRequest) (cert []byte, err error) {
 	parsedCert, _ := helpers.ParseCertificatePEM(signedCert)
 
 	if s.dbAccessor != nil {
+		now := time.Now()
 		var certRecord = certdb.CertificateRecord{
 			Serial: certTBS.SerialNumber.String(),
 			// this relies on the specific behavior of x509.CreateCertificate
 			// which sets the AuthorityKeyId from the signer's SubjectKeyId
-			AKI:     hex.EncodeToString(parsedCert.AuthorityKeyId),
-			CALabel: req.Label,
-			Status:  "good",
-			Expiry:  certTBS.NotAfter,
-			PEM:     string(signedCert),
+			AKI:        hex.EncodeToString(parsedCert.AuthorityKeyId),
+			CALabel:    req.Label,
+			Status:     "good",
+			Expiry:     certTBS.NotAfter,
+			PEM:        string(signedCert),
+			IssuedAt:   &now,
+			NotBefore:  &certTBS.NotBefore,
+			CommonName: sql.NullString{String: certTBS.Subject.CommonName, Valid: true},
 		}
 
-		err = s.dbAccessor.InsertCertificate(certRecord)
-		if err != nil {
+		if err := certRecord.SetMetadata(req.Metadata); err != nil {
+			return nil, err
+		}
+		if err := certRecord.SetSANs(certTBS.DNSNames); err != nil {
+			return nil, err
+		}
+
+		if err := s.dbAccessor.InsertCertificate(certRecord); err != nil {
 			return nil, err
 		}
 		log.Debug("saved certificate with serial number ", certTBS.SerialNumber)

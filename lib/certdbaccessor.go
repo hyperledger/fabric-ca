@@ -94,6 +94,8 @@ func (d *CertDBAccessor) InsertCertificate(cr certdb.CertificateRecord) error {
 
 	log.Debugf("Saved serial number as hex %s", serial)
 
+	// The cfssl columns issued_at, not_before, metadata, sans and common_name are not stored.
+	// They are NULL, and the cfssl queries that select them work with NULL values.
 	record := &db.CertRecord{
 		ID:    id,
 		Level: d.level,
@@ -227,6 +229,17 @@ func (d *CertDBAccessor) GetRevokedAndUnexpiredCertificatesByLabel(label string)
 		return nil, err
 	}
 	return crs, err
+}
+
+// GetUnexpiredCertificatesByLabel returns unexpired certificates matching the labels
+func (d *CertDBAccessor) GetUnexpiredCertificatesByLabel(labels []string) ([]certdb.CertificateRecord, error) {
+	return d.accessor.GetUnexpiredCertificatesByLabel(labels)
+}
+
+// GetRevokedAndUnexpiredCertificatesByLabelSelectColumns returns the serial number and revocation time
+// of revoked and unexpired certificates matching the label
+func (d *CertDBAccessor) GetRevokedAndUnexpiredCertificatesByLabelSelectColumns(label string) ([]certdb.CertificateRecord, error) {
+	return d.accessor.GetRevokedAndUnexpiredCertificatesByLabelSelectColumns(label)
 }
 
 // RevokeCertificatesByID updates all certificates for a given ID and marks them revoked.

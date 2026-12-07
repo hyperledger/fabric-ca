@@ -55,11 +55,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 
@@ -72,11 +79,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 
@@ -89,11 +103,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 
@@ -106,11 +127,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 
@@ -123,11 +151,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 
@@ -140,11 +175,18 @@ var _ = Describe("migrator", func() {
 			Expect(mockMigrator.RollbackCallCount()).To(Equal(1))
 		})
 
+		It("returns the migration error if the rollback succeeds", func() {
+			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
+		})
+
 		It("returns an error if rolling back transaction fails", func() {
 			mockMigrator.RollbackReturns(errors.New("failed to rollback"))
 			err := db.Migrate(mockMigrator, currentLevels, srvLevels)
 			Expect(err).To(HaveOccurred())
-			Expect(err.Error()).To(Equal("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to rollback"))
+			Expect(err.Error()).To(ContainSubstring("failed to migrate"))
 		})
 	})
 

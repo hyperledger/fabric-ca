@@ -132,6 +132,28 @@ func (m *Migrator) MigrateCertificatesTable() error {
 		}
 		fallthrough
 
+	case 1:
+		log.Debug("Upgrade certificates table to level 2")
+		// Columns used by cfssl certdb records. A table created above already has them.
+		for _, col := range []struct{ name, typ string }{
+			{"issued_at", "timestamp"}, {"not_before", "timestamp"},
+			{"metadata", "text"}, {"sans", "text"}, {"common_name", "text"},
+		} {
+			var n int
+			err := tx.Get(funcName, &n, tx.Rebind("SELECT COUNT(*) FROM pragma_table_info('certificates') WHERE name = ?"), col.name)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				continue
+			}
+			_, err = tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN "+col.name+" "+col.typ)
+			if err != nil {
+				return err
+			}
+		}
+		fallthrough
+
 	default:
 		_, err := tx.Exec(funcName, tx.Rebind("UPDATE properties SET value = ? WHERE (property = 'certificate.level')"), m.SrvLevels.Certificate)
 		if err != nil {

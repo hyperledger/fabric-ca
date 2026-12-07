@@ -9,6 +9,8 @@ package mysql
 import (
 	"strings"
 
+	mysqldrv "github.com/go-sql-driver/mysql"
+
 	"github.com/cloudflare/cfssl/log"
 	"github.com/hyperledger/fabric-ca/lib/server/db"
 	"github.com/hyperledger/fabric-ca/lib/server/db/util"
@@ -95,10 +97,8 @@ func (m *Migrator) MigrateCertificatesTable() error {
 	case 0:
 		log.Debug("Upgrade certificates table to level 1")
 		_, err := tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN level INTEGER DEFAULT 0 AFTER pem")
-		if err != nil {
-			if !strings.Contains(err.Error(), "1060") { // Already using the latest schema
-				return err
-			}
+		if err != nil && !isDuplicateColumn(err) { // Already using the latest schema
+			return err
 		}
 		_, err = tx.Exec(funcName, "ALTER TABLE certificates MODIFY id VARCHAR(255)")
 		if err != nil {
@@ -108,9 +108,21 @@ func (m *Migrator) MigrateCertificatesTable() error {
 
 	case 1:
 		log.Debug("Upgrade certificates table to level 2")
-		_, err := tx.Exec(funcName, "ALTER TABLE certificates MODIFY pem varbinary(8192)")
+		_, err := tx.Exec(funcName, "ALTER TABLE certificates MODIFY pem MEDIUMBLOB NOT NULL")
 		if err != nil {
 			return err
+		}
+		// MySQL DDL commits implicitly, so a rollback cannot undo these statements.
+		// The level stays 1 after a failure, and a new run repeats them safely.
+		// Columns used by cfssl certdb records.
+		for _, col := range []string{
+			"issued_at timestamp NULL DEFAULT NULL", "not_before timestamp NULL DEFAULT NULL",
+			"metadata LONGTEXT", "sans LONGTEXT", "common_name TEXT",
+		} {
+			_, err = tx.Exec(funcName, "ALTER TABLE certificates ADD COLUMN "+col)
+			if err != nil && !isDuplicateColumn(err) {
+				return err
+			}
 		}
 		fallthrough
 
@@ -199,4 +211,10 @@ func (m *Migrator) Commit() error {
 		return errors.Wrap(err, "Error encountered while committing database migration changes")
 	}
 	return nil
+}
+
+// isDuplicateColumn reports whether err is MySQL error 1060 (duplicate column name).
+func isDuplicateColumn(err error) bool {
+	var me *mysqldrv.MySQLError
+	return errors.As(err, &me) && me.Number == 1060
 }

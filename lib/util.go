@@ -7,6 +7,7 @@ SPDX-License-Identifier: Apache-2.0
 package lib
 
 import (
+	"crypto/mldsa"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/cloudflare/cfssl/log"
 	"github.com/grantae/certinfo"
@@ -183,10 +185,32 @@ func (cd *CertificateDecoder) CertificateDecoder(decoder *json.Decoder) error {
 
 	result, err := certinfo.CertificateText(certificate)
 	if err != nil {
-		return err
+		// certinfo does not support ML-DSA keys.
+		if _, ok := certificate.PublicKey.(*mldsa.PublicKey); !ok {
+			return err
+		}
+		log.Debugf("certinfo failed, printing a summary: %s", err)
+		result = certificateSummary(certificate)
 	}
 	fmt.Print(result)
 	return nil
+}
+
+// certificateSummary returns the main fields of a certificate.
+func certificateSummary(c *x509.Certificate) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Certificate:\n    Serial Number: %s\n    Signature Algorithm: %s\n    Issuer: %s\n", c.SerialNumber.Text(16), c.SignatureAlgorithm, c.Issuer)
+	fmt.Fprintf(&b, "    Validity:\n        Not Before: %s\n        Not After : %s\n", c.NotBefore.UTC(), c.NotAfter.UTC())
+	fmt.Fprintf(&b, "    Subject: %s\n    Public Key Algorithm: %s\n", c.Subject, c.PublicKeyAlgorithm)
+	fmt.Fprintf(&b, "    Basic Constraints: CA:%t\n    Key Usage: %#x\n", c.IsCA, int(c.KeyUsage))
+	sans := append(append([]string{}, c.DNSNames...), c.EmailAddresses...)
+	for _, ip := range c.IPAddresses {
+		sans = append(sans, ip.String())
+	}
+	if len(sans) > 0 {
+		fmt.Fprintf(&b, "    Subject Alternative Names: %s\n", strings.Join(sans, ", "))
+	}
+	return b.String()
 }
 
 // storeCert stores the certificate on the file system

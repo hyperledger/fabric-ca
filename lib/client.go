@@ -280,6 +280,11 @@ func (c *Client) GenCSRUsingKey(req *api.CSRInfo, id string, k bccsp.Key) ([]byt
 func (c *Client) generateCSPSigner(cr *csr.CertificateRequest, key bccsp.Key) (crypto.Signer, bccsp.Key, error) {
 	if key == nil {
 		// generate new key
+		if cr.KeyRequest != nil {
+			if err := util.ValidateKeyAlgoForCSP(cr.KeyRequest.Algo(), c.Config.CSP); err != nil {
+				return nil, nil, err
+			}
+		}
 		key, cspSigner, err := util.BCCSPKeyRequestGenerate(cr, c.csp)
 		if err != nil {
 			log.Debugf("failed generating BCCSP key: %s", err)
