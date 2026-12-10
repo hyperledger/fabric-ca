@@ -29,7 +29,7 @@
 
 PROJECT_NAME = fabric-ca
 
-GO_VER ?= $(shell go list -m toolchain | cut -c13-)
+GO_VER ?= $(shell go list -m -f '{{.GoVersion}}')
 UBUNTU_VER ?= 22.04
 DEBIAN_VER ?= stretch
 BASE_VERSION ?= v1.5.23
