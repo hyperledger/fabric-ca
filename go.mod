@@ -2,8 +2,6 @@ module github.com/hyperledger/fabric-ca
 
 go 1.27.3
 
-toolchain go1.27.4
-
 require (
 	github.com/IBM/idemix v0.3.1
 	github.com/IBM/mathlib v0.3.2
